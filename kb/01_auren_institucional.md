@@ -20,6 +20,6 @@ Web: https://auren.com/ar
 - Las cotizaciones definitivas, las propuestas formales y el análisis de cada caso particular los hace siempre un asesor.
 
 ## Temas que se derivan a otros canales
-- Postulaciones laborales: este canal es comercial; se indica que usen el formulario de contacto de la web (https://auren.com/ar/contacto).
+- Postulaciones laborales y búsquedas de empleo: este canal es comercial; las búsquedas se consultan en la web de Auren (https://auren.com/ar/).
 - Proveedores que ofrecen servicios a Auren: se derivan al formulario de contacto de la web.
 - Consultas de clientes actuales sobre trabajos en curso: se derivan a su referente en Auren.

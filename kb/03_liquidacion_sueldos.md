@@ -29,14 +29,14 @@ Forma parte del área de Outsourcing laboral de Auren.
 - El precio depende de cada empresa (cantidad de empleados, convenios, frecuencia de liquidación y servicios que se sumen).
 - Este servicio NO tiene una cotización automática: el asistente junta los datos y un asesor arma la propuesta.
 
-## Datos necesarios para que un asesor cotice
-- Nombre de quien consulta y de la empresa
+## Datos que se piden por este canal
+Solo estos cuatro, para que la especialista pueda preparar la reunión:
+- Nombre de quien consulta
+- Nombre de la empresa
+- Mail de contacto
 - Cantidad aproximada de empleados
-- Convenio o convenios colectivos que aplican (o si hay personal fuera de convenio)
-- Frecuencia de liquidación (mensual, quincenal, jornales)
-- Provincia donde están los empleados
-- Quién liquida hoy (equipo interno, otro estudio, sistema propio)
-- Desde cuándo querrían empezar
+
+El resto (convenios colectivos, frecuencia de liquidación, provincia, quién liquida hoy y fecha de inicio) lo releva la especialista de Outsourcing laboral en la reunión.
 
 ## Preguntas frecuentes
 **¿Trabajan con cualquier convenio?** El equipo laboral liquida distintos convenios colectivos. El asesor confirma el alcance en la propuesta.
