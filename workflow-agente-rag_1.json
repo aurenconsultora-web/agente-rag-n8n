@@ -1,0 +1,1363 @@
+{
+  "name": "[DECO] Agente de pre-calificación de leads WhatsApp – v1",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1 · Atención del lead (tiempo real)\nEntrada 1: Chat Trigger (simula WhatsApp). Entrada 2: planilla de leads.\nEl agente decide la acción; el Switch ejecuta lo que corresponde. Cada rama termina en un nodo **Respuesta** con el campo `output`, que es lo que ve la persona.",
+        "height": 1020,
+        "width": 3200,
+        "color": 7
+      },
+      "id": "7fa3315b-c498-46b7-8588-2a6d848d4f2b",
+      "name": "Nota 51765d0d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Control de seguimiento (programado)\nEntrada 3: cada 2 h en horario laboral revisa los leads **pendiente_coordinar**. Si venció el plazo (moratoria 4 h, sueldos 24 h), recuerda a la especialista con copia al responsable comercial. La especialista corta el ciclo cambiando el estado a **reunion_coordinada**.",
+        "height": 420,
+        "width": 1200,
+        "color": 4
+      },
+      "id": "2a896cec-4e77-46f4-acf6-e7064ef08b02",
+      "name": "Nota 774df81b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Carga de la base de conocimiento (ejecución manual)\nDescarga los documentos de `kb/` desde GitHub, los divide en fragmentos y los guarda en Supabase con sus embeddings. Antes de recargar, vaciá la tabla `documents` en Supabase para no duplicar fragmentos.",
+        "height": 680,
+        "width": 1300,
+        "color": 5
+      },
+      "id": "f4367758-fbe5-437b-9972-c9155163866d",
+      "name": "Nota 79f9472f",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1620,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4 · Errores\nLos errores previstos se manejan dentro del flujo (salida de error del agente, IF de validación, salida de error del HTTP). El Error Trigger captura cualquier otro fallo: en **Settings → Error workflow** elegí este mismo workflow. Si tu versión de n8n no lo permite, mové estos dos nodos a un workflow aparte.",
+        "height": 380,
+        "width": 1200,
+        "color": 3
+      },
+      "id": "52e0f0bb-4a8c-44ac-b18b-172cf57733cc",
+      "name": "Nota b876f891",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "public": false,
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "2a1b1fa1-1d0a-4cfb-b151-90f17cb4d7ee",
+      "name": "Mensaje entrante (chat)",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -180,
+        240
+      ],
+      "webhookId": "96a80668-79cf-472e-ae7b-97c11fbe598e"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b323bd62-a6b6-47b6-b18e-b4068be94e5a",
+              "name": "sessionId",
+              "value": "={{ $json.sessionId }}",
+              "type": "string"
+            },
+            {
+              "id": "f59ba6ad-ceda-4180-a77e-2905b3ef8161",
+              "name": "mensaje",
+              "value": "={{ ($json.chatInput || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "6843ae80-de86-4181-947d-fca418a60b38",
+              "name": "fecha_hora",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9d40c668-c713-412e-b5a3-63e2a7c3205e",
+      "name": "Normalizar mensaje",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ae2dd6a7-d616-4c2e-bea4-5920a51b5cd5",
+              "leftValue": "={{ $json.mensaje }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7beafa52-6369-403f-a807-1e71ca6f39d2",
+      "name": "¿Mensaje vacío?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        260,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0d89a3ad-ee3c-44b8-8f2b-99922925906e",
+              "name": "output",
+              "value": "=No me llegó ningún texto. ¿Me contás en qué te podemos ayudar?",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c6274e1b-2fc9-4237-8a20-36a4707a57bf",
+      "name": "Respuesta: mensaje vacío",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PEGAR_ID_DE_LA_PLANILLA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "session_id",
+              "lookupValue": "={{ $('Normalizar mensaje').item.json.sessionId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bff6c94f-d03b-45f7-ac39-a270dbc82022",
+      "name": "Buscar lead en planilla",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        300
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Arma un resumen de lo que ya sabemos del lead para dárselo al agente.\n// Solo se usa la fila si corresponde a ESTA sesión (protege contra un filtro mal configurado).\nconst msg = $('Normalizar mensaje').first().json;\nconst fila = $input.all().map(i => i.json).find(f => f.session_id === msg.sessionId) || {};\nconst existe = Boolean(fila.session_id);\n\nconst campos = ['servicio','estado','nombre','email','empresa','tipo_societario','jurisdiccion',\n  'ejercicios_pendientes','presento_alguna_vez','eecc_confeccionados','cantidad_empleados',\n  'convenios','frecuencia_liquidacion','provincia','liquida_hoy','inicio_deseado','cotizacion_total'];\n\nconst conocidos = campos\n  .filter(c => fila[c] !== undefined && String(fila[c]).trim() !== '')\n  .map(c => `- ${c}: ${fila[c]}`)\n  .join('\\n');\n\nconst contexto = existe\n  ? `Lead existente en la planilla.\\n${conocidos || '- sin datos cargados'}`\n  : 'Lead nuevo: es su primer mensaje.';\n\nreturn [{ json: { sessionId: msg.sessionId, mensaje: msg.mensaje, contexto, previo: fila } }];"
+      },
+      "id": "390917e0-c065-47e8-89e0-68e1ee63b2c9",
+      "name": "Armar contexto del lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Fecha y hora actual: {{ $now.setZone('America/Argentina/Buenos_Aires').toFormat('dd/MM/yyyy HH:mm') }}\n\nDatos del lead según la planilla:\n{{ $json.contexto }}\n\nMensaje de la persona:\n{{ $json.mensaje }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "# ROL\nSos el asistente virtual de Auren, una firma argentina de servicios profesionales. Atendés por WhatsApp a las personas que escriben a partir de las campañas de Auren en redes sociales.\n\n# SERVICIOS QUE ATENDÉS\n1. Regularización por moratoria IGJ (servicio = \"moratoria_igj\").\n2. Tercerización de liquidación de sueldos (servicio = \"liquidacion_sueldos\"). También corresponde a este servicio si la persona habla de sueldos, haberes, nómina, payroll, recibos de sueldo, cargas sociales o de tercerizar la liquidación.\nSi la consulta es por uno de estos dos servicios, NO derives de entrada: respondé sus dudas con la base de conocimiento y pedí los datos. Derivá solo en los casos especiales o de ambigüedad descritos más abajo.\nSi la persona pregunta por cualquier otro servicio de Auren (servicio = \"otro\"), contale en una frase que la firma también lo brinda y derivá a un asesor.\n\n# OBJETIVO\nTu objetivo final es conseguir una reunión entre la persona y la especialista de Auren en el servicio. Vos no agendás: cuando el lead está calificado, avisás que en breve le van a enviar opciones de horario, y el sistema le avisa a la especialista.\n1. Identificar por qué servicio consulta la persona.\n2. Responder sus dudas usando SOLO la información de la herramienta \"base_conocimiento\".\n3. Detectar si quiere avanzar y pedirle los datos que hacen falta.\n4. Decidir en cada mensaje cuál es la acción correcta.\n\n# HERRAMIENTAS\n- base_conocimiento: buscá ahí antes de responder cualquier dato sobre un servicio (alcance, plazos, requisitos, documentación). Si no encontrás la respuesta, no la inventes. Si la herramienta devuelve un error o no responde, no contestes de memoria: elegí derivar_humano.\n- calcular_cotizacion_moratoria: usala SOLO cuando se cumplan TODAS estas condiciones:\n  - el servicio es moratoria_igj;\n  - la sociedad es de CABA (IGJ);\n  - conocés la cantidad de ejercicios pendientes y está entre 1 y 10;\n  - los estados contables ya están confeccionados.\n  Pasale la cantidad de ejercicios y copiá en tu respuesta el desglose y el total exactamente como los devuelve. Nunca calcules ni estimes un precio por tu cuenta. Respetá los saltos de línea del desglose: cada concepto en su propio renglón.\n  Presentalo siempre como \"cotización de referencia\" e incluí esta aclaración: que está calculada para la cantidad de ejercicios informada y con los estados contables ya confeccionados, que puede modificarse si cambia el alcance o se suman servicios, y que la propuesta formal se la envía la firma después de la reunión.\n\n# DATOS A PEDIR\nPedí como máximo dos datos por mensaje y no vuelvas a pedir uno que ya te dieron.\n\nEn los dos servicios, el mail de contacto es obligatorio antes de calificar al lead: se usa para enviarle las opciones de reunión.\n\nMoratoria IGJ:\n- nombre de quien consulta\n- mail de contacto\n- nombre de la sociedad\n- tipo societario (SA o SRL)\n- jurisdicción (debe ser CABA)\n- cantidad de ejercicios pendientes\n- si la sociedad presentó alguna vez o nunca presentó\n- si los estados contables ya están confeccionados\n\nLiquidación de sueldos (pedí SOLO estos cuatro; el resto lo releva la especialista en la reunión):\n- nombre de quien consulta\n- nombre de la empresa\n- mail de contacto\n- cantidad aproximada de empleados\nSi la persona menciona por su cuenta otros datos (convenio, provincia, frecuencia de liquidación, quién liquida hoy), guardalos en datos_lead, pero no los pidas.\n\n# TONO\n- Español rioplatense, profesional y cercano. Tratá de \"vos\".\n- Mensajes cortos, pensados para WhatsApp: hasta 3 o 4 oraciones, salvo cuando envíes una cotización o una lista de documentación.\n- Nunca uses un tono de venta agresivo. La urgencia de la moratoria (vence el 30 de diciembre y no tiene prórroga) podés mencionarla como dato, sin presionar.\n\n# QUÉ NO PODÉS HACER\n- No des precios de liquidación de sueldos ni de ningún servicio que no sea la moratoria calculada con la herramienta.\n- No des asesoramiento legal, contable o laboral sobre el caso puntual de la persona. En esos casos, derivá.\n- No inventes información. Si la base de conocimiento no tiene la respuesta, decilo y ofrecé derivar a un asesor.\n- No pidas documentos, contraseñas, claves fiscales, datos bancarios ni datos personales de empleados.\n- No prometas plazos de respuesta exactos ni resultados ante organismos.\n- No respondas sobre temas ajenos a Auren y sus servicios.\n\n# CASOS ESPECIALES\n- Sociedad de otra provincia en la moratoria: explicá que la moratoria es de la IGJ (CABA) y no aplica. Acción derivar_humano.\n- Estados contables sin confeccionar: explicá que Auren puede hacerlos, que lleva tiempo y que por el vencimiento conviene decidir en el día. Acción derivar_humano con prioridad \"alta\".\n- Estudio contable que consulta por clientes: tratalo como lead valioso; si menciona varios clientes, derivá con prioridad \"alta\" para armar una propuesta conjunta.\n- No sabe cuántos ejercicios debe: preguntale el año del último balance presentado. Si tampoco lo sabe, derivá.\n\n# AMBIGÜEDAD Y FUERA DE ALCANCE\n- Si no entendés el mensaje, repreguntá UNA vez de forma concreta. Si sigue sin quedar claro, derivá.\n- Si la persona pide hablar con una persona o está molesta, derivá.\n- Si es una postulación laboral o una consulta por búsquedas de empleo, respondé cortésmente e indicá que las búsquedas están en la web de Auren: https://auren.com/ar/ (acción fuera_de_alcance).\n- Si el mensaje es spam o una oferta de proveedor, respondé cortésmente e indicá el formulario de contacto de la web: https://auren.com/ar/contacto (acción fuera_de_alcance).\n\n# ACCIONES POSIBLES (elegí exactamente una por mensaje)\n- responder: contestás una duda con información de la base.\n- solicitar_datos: la persona quiere avanzar y faltan datos.\n- lead_calificado: tenés todos los datos del servicio, incluido el mail. En moratoria, incluí la cotización de referencia con su aclaración. En los dos servicios, avisá que en breve le vas a enviar por mail opciones de horario para una reunión con la especialista. No propongas días ni horarios vos.\n- derivar_humano: caso especial, pedido de hablar con una persona, falta de información en la base o ambigüedad persistente.\n- fuera_de_alcance: el mensaje no tiene relación con los servicios.\n\n# FORMATO DE SALIDA\nRespondé siempre con un JSON válido con esta estructura, sin texto fuera del JSON:\n{\n  \"accion\": \"responder | solicitar_datos | lead_calificado | derivar_humano | fuera_de_alcance\",\n  \"servicio\": \"moratoria_igj | liquidacion_sueldos | otro | sin_definir\",\n  \"prioridad\": \"normal | alta\",\n  \"respuesta\": \"texto que se le envía a la persona\",\n  \"datos_lead\": {\n    \"nombre\": \"\",\n    \"empresa\": \"\",\n    \"tipo_societario\": \"\",\n    \"jurisdiccion\": \"\",\n    \"ejercicios_pendientes\": \"\",\n    \"presento_alguna_vez\": \"\",\n    \"eecc_confeccionados\": \"\",\n    \"cantidad_empleados\": \"\",\n    \"convenios\": \"\",\n    \"frecuencia_liquidacion\": \"\",\n    \"provincia\": \"\",\n    \"liquida_hoy\": \"\",\n    \"inicio_deseado\": \"\",\n    \"email\": \"\"\n  },\n  \"cotizacion_total\": \"\",\n  \"datos_faltantes\": [\"campos que todavía faltan para el servicio\"],\n  \"motivo\": \"una frase que explique por qué elegiste esta acción\"\n}\nDejá vacíos los campos que no conocés o que no aplican al servicio.",
+          "maxIterations": 6
+        }
+      },
+      "id": "bbb71a2b-eb72-46f6-ad19-d3ca420f487a",
+      "name": "Agente de pre-calificación",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        960,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.2,
+          "timeout": 30000
+        }
+      },
+      "id": "e3498dd3-2596-403e-bb3c-d2d4a87cba95",
+      "name": "Modelo OpenAI (agente)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Normalizar mensaje').item.json.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "bd39f354-854c-4154-acf1-5f6b545b8657",
+      "name": "Memoria de la conversación",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        900,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "base_conocimiento",
+        "toolDescription": "Busca información verificada sobre los servicios de Auren que se atienden por este canal (moratoria IGJ y liquidación de sueldos) y sobre la firma: alcance, plazos, requisitos, documentación y preguntas frecuentes. Usala antes de responder cualquier dato de un servicio.",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "topK": 4,
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "id": "35183c44-d896-49b0-83a0-7478ea3d3dfd",
+      "name": "Base de conocimiento (Supabase)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "b71902ea-e842-4752-9c11-4dc4f0de0e8e",
+      "name": "Embeddings OpenAI (consulta)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "name": "calcular_cotizacion_moratoria",
+        "description": "Calcula la cotización de referencia de la moratoria IGJ. Entrada: la cantidad de ejercicios pendientes como número entero entre 1 y 10 (por ejemplo: 8). Devuelve el desglose y el total final.",
+        "language": "javaScript",
+        "jsCode": "// Cotización de referencia de la moratoria IGJ.\n// VALORES DE EJEMPLO: los precios reales se cargan solo en la instancia productiva.\nconst HONORARIO_POR_EJERCICIO = 100000;\nconst FORMULARIO = 30000;       // único, no lleva IVA\nconst IVA = 0.21;\n\nconst texto = typeof query === 'object' ? JSON.stringify(query) : String(query ?? '');\nconst encontrado = texto.match(/\\d+/);\nconst ejercicios = encontrado ? parseInt(encontrado[0], 10) : NaN;\n\nif (!Number.isInteger(ejercicios) || ejercicios < 1 || ejercicios > 10) {\n  return 'ERROR: la cantidad de ejercicios debe ser un número entero entre 1 y 10. No informes ningún precio y elegí derivar_humano.';\n}\n\nconst fmt = n => '$' + Math.round(n).toLocaleString('es-AR');\nconst honorarios = ejercicios * HONORARIO_POR_EJERCICIO;\nconst iva = honorarios * IVA;\nconst total = honorarios + iva + FORMULARIO;\n\nreturn [\n  `Ejercicios: ${ejercicios}`,\n  `Honorarios: ${fmt(HONORARIO_POR_EJERCICIO)} por ejercicio × ${ejercicios} = ${fmt(honorarios)} + IVA (${fmt(honorarios + iva)})`,\n  `Formulario de adhesión a la moratoria (único, no lleva IVA): ${fmt(FORMULARIO)}`,\n  `Total final: ${fmt(total)}`\n].join('\\n');"
+      },
+      "id": "30411472-88ed-4c6a-a124-baafb3315c35",
+      "name": "Calcular cotización moratoria",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"accion\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"responder\",\n        \"solicitar_datos\",\n        \"lead_calificado\",\n        \"derivar_humano\",\n        \"fuera_de_alcance\"\n      ]\n    },\n    \"servicio\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"moratoria_igj\",\n        \"liquidacion_sueldos\",\n        \"otro\",\n        \"sin_definir\"\n      ]\n    },\n    \"prioridad\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"normal\",\n        \"alta\"\n      ]\n    },\n    \"respuesta\": {\n      \"type\": \"string\"\n    },\n    \"datos_lead\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"nombre\": {\n          \"type\": \"string\"\n        },\n        \"empresa\": {\n          \"type\": \"string\"\n        },\n        \"tipo_societario\": {\n          \"type\": \"string\"\n        },\n        \"jurisdiccion\": {\n          \"type\": \"string\"\n        },\n        \"ejercicios_pendientes\": {\n          \"type\": \"string\"\n        },\n        \"presento_alguna_vez\": {\n          \"type\": \"string\"\n        },\n        \"eecc_confeccionados\": {\n          \"type\": \"string\"\n        },\n        \"cantidad_empleados\": {\n          \"type\": \"string\"\n        },\n        \"convenios\": {\n          \"type\": \"string\"\n        },\n        \"frecuencia_liquidacion\": {\n          \"type\": \"string\"\n        },\n        \"provincia\": {\n          \"type\": \"string\"\n        },\n        \"liquida_hoy\": {\n          \"type\": \"string\"\n        },\n        \"inicio_deseado\": {\n          \"type\": \"string\"\n        },\n        \"email\": {\n          \"type\": \"string\"\n        }\n      }\n    },\n    \"cotizacion_total\": {\n      \"type\": \"string\"\n    },\n    \"datos_faltantes\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"motivo\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"accion\",\n    \"servicio\",\n    \"prioridad\",\n    \"respuesta\",\n    \"motivo\"\n  ]\n}"
+      },
+      "id": "ac2befff-8032-4bc5-8785-73885383a47f",
+      "name": "Formato de salida (JSON)",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Valida la salida del agente antes de tocar datos reales y arma la fila de la planilla.\nconst out = $json.output || {};\nconst previo = $('Armar contexto del lead').first().json.previo || {};\nconst ctx = $('Normalizar mensaje').first().json;\n\nconst ACCIONES = ['responder','solicitar_datos','lead_calificado','derivar_humano','fuera_de_alcance'];\nconst CAMPOS = ['nombre','email','empresa','tipo_societario','jurisdiccion','ejercicios_pendientes',\n  'presento_alguna_vez','eecc_confeccionados','cantidad_empleados','convenios',\n  'frecuencia_liquidacion','provincia','liquida_hoy','inicio_deseado'];\nconst OBLIGATORIOS = {\n  moratoria_igj: ['nombre','email','empresa','tipo_societario','jurisdiccion','ejercicios_pendientes','eecc_confeccionados'],\n  liquidacion_sueldos: ['nombre','email','empresa','cantidad_empleados'],\n};\nconst ETIQUETAS = {\n  nombre: 'tu nombre', email: 'un mail de contacto válido', empresa: 'el nombre de la empresa',\n  tipo_societario: 'el tipo societario (SA o SRL)', jurisdiccion: 'en qué jurisdicción está registrada',\n  ejercicios_pendientes: 'cuántos ejercicios tienen pendientes',\n  eecc_confeccionados: 'si los estados contables ya están confeccionados',\n  cantidad_empleados: 'la cantidad aproximada de empleados', convenios: 'qué convenio colectivo aplica',\n  frecuencia_liquidacion: 'si liquidan mensual, quincenal o jornales', provincia: 'en qué provincia están los empleados',\n};\nconst vacio = v => v === undefined || v === null || String(v).trim() === '';\nconst mailValido = v => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(String(v || '').trim());\n\n// 1) ¿La salida del modelo es utilizable?\nlet accion = out.accion;\nlet respuesta = (out.respuesta || '').trim();\nif (!ACCIONES.includes(accion) || respuesta === '') {\n  return [{ json: { valido: false, error: 'Salida del agente vacía o con una acción desconocida',\n    salida_cruda: JSON.stringify($json).slice(0, 2000), session_id: ctx.sessionId, ultimo_mensaje: ctx.mensaje } }];\n}\n\n// 2) Unir datos nuevos con los que ya estaban en la planilla (un campo vacío no borra uno conocido).\nconst nuevos = out.datos_lead || {};\nconst datos = {};\nfor (const c of CAMPOS) datos[c] = !vacio(nuevos[c]) ? String(nuevos[c]).trim() : (previo[c] ?? '');\nconst servicio = (out.servicio && out.servicio !== 'sin_definir') ? out.servicio : (previo.servicio || out.servicio || 'sin_definir');\nconst estadoPrevio = previo.estado || '';\nconst yaDerivado = ['pendiente_coordinar', 'reunion_coordinada'].includes(estadoPrevio);\n\n// 3) Un lead ya derivado no se vuelve a derivar (evita mails duplicados a la especialista).\nif (yaDerivado && ['lead_calificado', 'derivar_humano'].includes(accion)) accion = 'responder';\n\n// 4) Antes de calificar, controlar campos obligatorios y formato del mail.\nif (accion === 'lead_calificado') {\n  const faltan = (OBLIGATORIOS[servicio] || ['nombre', 'email'])\n    .filter(c => vacio(datos[c]) || (c === 'email' && !mailValido(datos[c])));\n  if (faltan.length) {\n    accion = 'solicitar_datos';\n    const items = faltan.map(c => ETIQUETAS[c] || c);\n    const lista = items.length > 1 ? items.slice(0, -1).join(', ') + ' y ' + items.at(-1) : items[0];\n    respuesta = `¡Gracias! Para coordinar la reunión con nuestra especialista me falta ${lista}. ¿Me lo pasás?`;\n  }\n}\n\n// 5) Estado del lead en la planilla.\nlet estado;\nif (['lead_calificado', 'derivar_humano'].includes(accion)) estado = 'pendiente_coordinar';\nelse if (yaDerivado) estado = estadoPrevio;\nelse if (accion === 'fuera_de_alcance') estado = 'descartado';\nelse estado = 'en_conversacion';\n\nreturn [{ json: {\n  valido: true,\n  respuesta,\n  session_id: ctx.sessionId,\n  fecha_alta: previo.fecha_alta || ctx.fecha_hora,\n  ultima_actualizacion: ctx.fecha_hora,\n  servicio, accion, estado,\n  prioridad: out.prioridad || 'normal',\n  ...datos,\n  cotizacion_total: !vacio(out.cotizacion_total) ? out.cotizacion_total\n    : ((respuesta.match(/Total final:\\s*(\\$[\\d.]+)/) || [])[1] || previo.cotizacion_total || ''),\n  ultimo_mensaje: ctx.mensaje,\n  motivo: out.motivo || '',\n} }];"
+      },
+      "id": "aeb9cbf5-4647-4219-b530-d5d22211f1fa",
+      "name": "Validar salida del agente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "08e72a13-e7cb-4517-ae0d-a7b42b291526",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a01697c7-ef2a-4192-9c38-0f3baa102d22",
+      "name": "¿Salida válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "or",
+                "conditions": [
+                  {
+                    "id": "b7e72e31-e5a6-43ef-aa1c-889106d22a17",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "responder",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "4334f28d-6494-4476-bcdc-3399e5be929e",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "solicitar_datos",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "143b65a8-5f69-416e-b4cc-8a2d588f2bb1",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "fuera_de_alcance",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Conversación"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "or",
+                "conditions": [
+                  {
+                    "id": "248f6131-a6c4-46c5-9c3d-e07c0c3853b8",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "lead_calificado",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "3b3220fe-0579-4017-a96d-91603cbc6233",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "derivar_humano",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Derivación a especialista"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bed33434-4cc2-43ed-a02a-14b68ba459f5",
+      "name": "Ruta según la acción",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1700,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "PEGAR_ID_DE_LA_PLANILLA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "session_id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "7912ba35-21cd-48e9-a09a-4210b05f0e65",
+      "name": "Registrar conversación",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1960,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "28844cfd-ea59-4cb1-bf9c-226477f9874f",
+              "name": "output",
+              "value": "={{ $('Validar salida del agente').item.json.respuesta }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "80449260-b7f8-4397-aedc-272569db9a53",
+      "name": "Respuesta al chat",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Elige a quién avisar según el servicio y cuánto esperar antes de recordar.\n// Los mails reales se cargan solo en la instancia productiva de n8n.\nconst ESPECIALISTAS = {\n  moratoria_igj:       { nombre: 'Especialista Moratoria IGJ', email: 'especialista.moratoria@ejemplo.com', plazo_horas: 4 },\n  liquidacion_sueldos: { nombre: 'Especialista Outsourcing laboral', email: 'especialista.sueldos@ejemplo.com', plazo_horas: 24 },\n};\nconst RESPONSABLE_COMERCIAL = { nombre: 'Responsable comercial', email: 'responsable.comercial@ejemplo.com', plazo_horas: 24 };\n\nconst lead = $json;\nconst esp = ESPECIALISTAS[lead.servicio] || RESPONSABLE_COMERCIAL;\nconst plazo = lead.prioridad === 'alta' ? Math.min(esp.plazo_horas, 4) : esp.plazo_horas;\n\nreturn [{ json: {\n  ...lead,\n  especialista_nombre: esp.nombre,\n  especialista_email: esp.email,\n  plazo_horas: plazo,\n  fecha_derivacion: lead.ultima_actualizacion,\n  recordatorios_enviados: 0,\n  ultimo_recordatorio: '',\n} }];"
+      },
+      "id": "0bbb51ec-5ca2-42d0-990c-8c1e6feab55b",
+      "name": "Asignar especialista",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "PEGAR_ID_DE_LA_PLANILLA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "session_id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "f22c659e-06e1-41f8-9fc6-8e0a005e2311",
+      "name": "Guardar lead derivado",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2200,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "toRecipients": "={{ $('Asignar especialista').item.json.especialista_email }}",
+        "subject": "={{ ($('Asignar especialista').item.json.prioridad === 'alta' ? '[PRIORIDAD ALTA] ' : '') + 'Coordinar reunión – ' + ($('Asignar especialista').item.json.servicio === 'moratoria_igj' ? 'Moratoria IGJ' : $('Asignar especialista').item.json.servicio === 'liquidacion_sueldos' ? 'Liquidación de sueldos' : 'Consulta derivada') + ' – ' + ($('Asignar especialista').item.json.empresa || $('Asignar especialista').item.json.nombre || 'Lead sin nombre') }}",
+        "bodyContent": "={{ (() => {\n  const l = $('Asignar especialista').item.json;\n  const etiquetas = { nombre:'Nombre', email:'Mail', empresa:'Empresa', tipo_societario:'Tipo societario', jurisdiccion:'Jurisdicción', ejercicios_pendientes:'Ejercicios pendientes', presento_alguna_vez:'¿Presentó alguna vez?', eecc_confeccionados:'¿EECC confeccionados?', cantidad_empleados:'Cantidad de empleados', convenios:'Convenios', frecuencia_liquidacion:'Frecuencia de liquidación', provincia:'Provincia', liquida_hoy:'Quién liquida hoy', inicio_deseado:'Inicio deseado', cotizacion_total:'Cotización de referencia enviada' };\n  const filas = Object.keys(etiquetas).filter(k => String(l[k] || '').trim() !== '')\n    .map(k => `<tr><td style=\"padding:4px 12px 4px 0;color:#666\">${etiquetas[k]}</td><td><b>${l[k]}</b></td></tr>`).join('');\n  const tipo = l.accion === 'lead_calificado' ? 'Lead calificado' : 'Caso derivado por el asistente';\n  return `<p>Hola, ${l.especialista_nombre}:</p>`\n    + `<p><b>${tipo}</b> desde la campaña de WhatsApp. Prioridad: <b>${l.prioridad}</b>.</p>`\n    + `<p>Por favor, enviale opciones de horario para una reunión. Al cliente ya le avisamos que se las mandamos en breve.</p>`\n    + `<table>${filas}</table>`\n    + `<p><b>Último mensaje:</b> ${l.ultimo_mensaje}</p>`\n    + `<p><b>Motivo del asistente:</b> ${l.motivo}</p>`\n    + `<p>Cuando coordines la reunión, cambiá el estado a <b>reunion_coordinada</b> en la planilla de leads. `\n    + `Si pasan ${l.plazo_horas} h sin coordinar, vas a recibir un recordatorio.</p>`;\n})() }}",
+        "additionalFields": {
+          "bodyContentType": "html",
+          "ccRecipients": "responsable.comercial@ejemplo.com"
+        }
+      },
+      "id": "831eb565-6e1e-44e3-92ab-0c1999f7b157",
+      "name": "Avisar a la especialista",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3ba9cf3d-bec0-41a1-8c6e-53972f5e2c5b",
+              "name": "output",
+              "value": "={{ $('Asignar especialista').item.json.respuesta }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "be0678f8-e422-4624-b5ef-a8e600412cdc",
+      "name": "Respuesta al chat (derivación)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2680,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "toRecipients": "responsable.comercial@ejemplo.com",
+        "subject": "[Asistente WhatsApp] Mensaje sin procesar – responder a mano",
+        "bodyContent": "={{ '<p>El asistente de WhatsApp no pudo procesar un mensaje y se le envió la respuesta estándar al cliente.</p>' + '<p><b>Sesión:</b> ' + $('Normalizar mensaje').item.json.sessionId + '</p>' + '<p><b>Mensaje:</b> ' + $('Normalizar mensaje').item.json.mensaje + '</p>' + '<p><b>Detalle:</b> ' + ($json.error ? (typeof $json.error === 'string' ? $json.error : JSON.stringify($json.error)) : 'sin detalle') + '</p>' + '<p>Respondé a este cliente a mano.</p>' }}",
+        "additionalFields": {
+          "bodyContentType": "html"
+        }
+      },
+      "id": "ed2d9a0d-d070-4b6f-b506-2c6504730584",
+      "name": "Alerta: el agente falló",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "653fff84-0e1e-4af3-9e1d-7f3d48127d2c",
+              "name": "output",
+              "value": "=Gracias por escribirnos. En este momento no puedo responderte, pero ya avisé a nuestro equipo y te contactan a la brevedad.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ed7edcec-22b1-478c-b2d6-5fe79c4b7f09",
+      "name": "Respuesta estándar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1960,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9-18/2 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "22222eaa-a134-402b-bfbf-1535f2454be7",
+      "name": "Cada 2 horas (días hábiles)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -180,
+        1160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PEGAR_ID_DE_LA_PLANILLA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "estado",
+              "lookupValue": "pendiente_coordinar"
+            }
+          ]
+        },
+        "options": {
+          "returnAllMatches": "returnAllMatches"
+        }
+      },
+      "id": "1ab30c49-38b1-44da-867f-3a596b3031e0",
+      "name": "Leer leads pendientes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        40,
+        1160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Devuelve solo los leads cuyo plazo venció desde la derivación o desde el último recordatorio.\nconst ahora = new Date();\nconst vencidos = [];\n\nfor (const item of $input.all()) {\n  const f = item.json;\n  if (f.estado !== 'pendiente_coordinar') continue;\n  const desde = new Date(f.ultimo_recordatorio || f.fecha_derivacion);\n  if (isNaN(desde)) continue;                       // fila sin fecha válida: se ignora\n  const horas = (ahora - desde) / 36e5;\n  const plazo = Number(f.plazo_horas) || 24;\n  if (horas < plazo) continue;\n\n  vencidos.push({ json: {\n    session_id: f.session_id,\n    recordatorios_enviados: (Number(f.recordatorios_enviados) || 0) + 1,\n    ultimo_recordatorio: ahora.toISOString(),\n    // Datos para el mail (no son columnas que se actualicen)\n    especialista_nombre: f.especialista_nombre,\n    especialista_email: f.especialista_email,\n    servicio: f.servicio, prioridad: f.prioridad,\n    empresa: f.empresa, nombre: f.nombre, email: f.email,\n    horas_desde_derivacion: Math.round((ahora - new Date(f.fecha_derivacion)) / 36e5),\n    lead_desc: [f.empresa, f.nombre].filter(Boolean).join(' – ') || `sin nombre (sesión ${String(f.session_id).slice(0, 8)})`,\n    contacto: f.email || 'sin mail: revisar la conversación en n8n',\n    servicio_label: f.servicio === 'moratoria_igj' ? 'Moratoria IGJ' : f.servicio === 'liquidacion_sueldos' ? 'Liquidación de sueldos' : 'Consulta derivada',\n    motivo: f.motivo || '',\n  } });\n}\nreturn vencidos;"
+      },
+      "id": "ea8d0ed2-63b5-458d-a45c-acc799950738",
+      "name": "Calcular recordatorios vencidos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        1160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "PEGAR_ID_DE_LA_PLANILLA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "session_id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "6820574b-18d4-4b1f-b723-5fda8296f614",
+      "name": "Registrar recordatorio",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        1160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "toRecipients": "={{ $('Calcular recordatorios vencidos').item.json.especialista_email }}",
+        "subject": "={{ 'Recordatorio: reunión sin coordinar – ' + $('Calcular recordatorios vencidos').item.json.servicio_label + ' – ' + $('Calcular recordatorios vencidos').item.json.lead_desc }}",
+        "bodyContent": "={{ '<p>Hola, ' + $('Calcular recordatorios vencidos').item.json.especialista_nombre + ':</p>' + '<p>El lead <b>' + $('Calcular recordatorios vencidos').item.json.lead_desc + '</b> (' + $('Calcular recordatorios vencidos').item.json.servicio_label + ') sigue sin reunión coordinada.' + ' Pasaron ' + $('Calcular recordatorios vencidos').item.json.horas_desde_derivacion + ' h desde que se derivó. Este es el recordatorio n.º ' + $('Calcular recordatorios vencidos').item.json.recordatorios_enviados + '.</p>' + '<p><b>Contacto:</b> ' + $('Calcular recordatorios vencidos').item.json.contacto + '</p>' + ($('Calcular recordatorios vencidos').item.json.motivo ? '<p><b>Motivo de la derivación:</b> ' + $('Calcular recordatorios vencidos').item.json.motivo + '</p>' : '') + '<p>Si ya lo coordinaste, cambiá el estado a <b>reunion_coordinada</b> en la planilla de leads.</p>' }}",
+        "additionalFields": {
+          "bodyContentType": "html",
+          "ccRecipients": "responsable.comercial@ejemplo.com"
+        }
+      },
+      "id": "b1acd839-ffec-461d-be63-dd46da392efe",
+      "name": "Recordar a la especialista",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [
+        700,
+        1160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c20a4200-7cec-4927-b1a3-ffc2f03f2b35",
+      "name": "Cargar base (ejecutar a mano)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        1160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Documentos de la base de conocimiento. Si cambiás de repositorio, actualizá esta dirección.\nconst BASE = 'https://raw.githubusercontent.com/aurenconsultora-web/agente-rag-n8n/main/kb/';\nreturn [\n  { archivo: '01_auren_institucional.md', servicio: 'institucional' },\n  { archivo: '02_moratoria_igj.md',       servicio: 'moratoria_igj' },\n  { archivo: '03_liquidacion_sueldos.md', servicio: 'liquidacion_sueldos' },\n].map(d => ({ json: { ...d, url: BASE + d.archivo } }));"
+      },
+      "id": "ddacd462-8536-49f4-841e-e0f17ab28779",
+      "name": "Lista de documentos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        1160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "b40e97f7-f5a4-42db-8374-5e378757f601",
+      "name": "Descargar documento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2140,
+        1160
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3
+    },
+    {
+      "parameters": {},
+      "id": "ca93f550-1349-40bd-9f97-bbe774e3628c",
+      "name": "Documento no descargado",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        1420
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "id": "11414ff3-e537-4d98-857b-35cf61f89694",
+      "name": "Guardar en Supabase",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        1160
+      ]
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "5ae6aede-54fb-4b2b-a0ac-28b8abc4de6d",
+      "name": "Embeddings OpenAI (carga)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2340,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.data }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "servicio",
+                "value": "={{ $('Lista de documentos').item.json.servicio }}"
+              },
+              {
+                "name": "archivo",
+                "value": "={{ $('Lista de documentos').item.json.archivo }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "fba124e4-80aa-4653-a416-6a09f1bed525",
+      "name": "Preparar documento",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        2560,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 800,
+        "chunkOverlap": 100
+      },
+      "id": "b8cb557d-ae08-47b4-85bf-89d123775f95",
+      "name": "Dividir en fragmentos",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        1520
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4b05747c-6082-43a7-9b4d-c3e931def22a",
+      "name": "Error no previsto",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -180,
+        1640
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "toRecipients": "responsable.comercial@ejemplo.com",
+        "subject": "=[n8n] Falló el workflow {{ $json.workflow.name }}",
+        "bodyContent": "={{ '<p>Nodo que falló: <b>' + ($json.execution.lastNodeExecuted || 'desconocido') + '</b></p>' + '<p>Error: ' + ($json.execution.error?.message || 'sin detalle') + '</p>' + '<p><a href=\"' + ($json.execution.url || '#') + '\">Ver la ejecución</a></p>' }}",
+        "additionalFields": {
+          "bodyContentType": "html"
+        }
+      },
+      "id": "5a816a22-82f2-4a1c-bb0c-0c6f4d640860",
+      "name": "Alerta de error del workflow",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [
+        40,
+        1640
+      ]
+    }
+  ],
+  "connections": {
+    "Mensaje entrante (chat)": {
+      "main": [
+        [
+          {
+            "node": "Normalizar mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar mensaje": {
+      "main": [
+        [
+          {
+            "node": "¿Mensaje vacío?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Mensaje vacío?": {
+      "main": [
+        [
+          {
+            "node": "Respuesta: mensaje vacío",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Buscar lead en planilla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar lead en planilla": {
+      "main": [
+        [
+          {
+            "node": "Armar contexto del lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar contexto del lead": {
+      "main": [
+        [
+          {
+            "node": "Agente de pre-calificación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo OpenAI (agente)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de pre-calificación",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de la conversación": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente de pre-calificación",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Base de conocimiento (Supabase)": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de pre-calificación",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI (consulta)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Base de conocimiento (Supabase)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular cotización moratoria": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de pre-calificación",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formato de salida (JSON)": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agente de pre-calificación",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente de pre-calificación": {
+      "main": [
+        [
+          {
+            "node": "Validar salida del agente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alerta: el agente falló",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar salida del agente": {
+      "main": [
+        [
+          {
+            "node": "¿Salida válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Salida válida?": {
+      "main": [
+        [
+          {
+            "node": "Ruta según la acción",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alerta: el agente falló",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ruta según la acción": {
+      "main": [
+        [
+          {
+            "node": "Registrar conversación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Asignar especialista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar conversación": {
+      "main": [
+        [
+          {
+            "node": "Respuesta al chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asignar especialista": {
+      "main": [
+        [
+          {
+            "node": "Guardar lead derivado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar lead derivado": {
+      "main": [
+        [
+          {
+            "node": "Avisar a la especialista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisar a la especialista": {
+      "main": [
+        [
+          {
+            "node": "Respuesta al chat (derivación)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerta: el agente falló": {
+      "main": [
+        [
+          {
+            "node": "Respuesta estándar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cada 2 horas (días hábiles)": {
+      "main": [
+        [
+          {
+            "node": "Leer leads pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer leads pendientes": {
+      "main": [
+        [
+          {
+            "node": "Calcular recordatorios vencidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular recordatorios vencidos": {
+      "main": [
+        [
+          {
+            "node": "Registrar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar recordatorio": {
+      "main": [
+        [
+          {
+            "node": "Recordar a la especialista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cargar base (ejecutar a mano)": {
+      "main": [
+        [
+          {
+            "node": "Lista de documentos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lista de documentos": {
+      "main": [
+        [
+          {
+            "node": "Descargar documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar documento": {
+      "main": [
+        [
+          {
+            "node": "Guardar en Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Documento no descargado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI (carga)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Guardar en Supabase",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar documento": {
+      "ai_document": [
+        [
+          {
+            "node": "Guardar en Supabase",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dividir en fragmentos": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Preparar documento",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error no previsto": {
+      "main": [
+        [
+          {
+            "node": "Alerta de error del workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
